@@ -4,6 +4,7 @@ An always-on screen that shows the aircraft flying over your house: callsign, ai
 It runs on a single Raspberry Pi per screen. Python standard library only, no pip installs.
 
 ![Live view](docs/screenshots/live.jpg)
+*Live view: flight card on the left, radar with weather overlay in the middle, altitude column on the right.*
 
 ## Quick start
 - **Install on a Pi:** see **[INSTALL.md](INSTALL.md)** (Raspberry Pi, ROCK64 and other Linux boards, plus automatic nightly updates).
@@ -12,6 +13,20 @@ It runs on a single Raspberry Pi per screen. Python standard library only, no pi
   - `address` (geocoded once and cached) **or** `lat` / `lon`
   - `radius_nm`: how far out to look. 15-30 is good for a city.
   - `units`: `imperial` or `metric`
+
+## The radar
+![Radar close-up](docs/screenshots/radar.jpg)
+
+- Planes are coloured by direction (approaching, moving away, on the ground), with callsign, type, altitude and a trail of where they have been.
+- Nearby airports are marked with their distance, and jet, Victor and Q airways are drawn underneath.
+- A live **weather radar** layer shows rain and snow moving through (`show_rain`).
+- The dark map comes from Esri and map tiles are cached on the Pi after the first view.
+- The column on the right plots every plane by altitude. Click a dot to put that plane on the flight card.
+
+## Burn-in protection
+![Mirrored layout](docs/screenshots/flipped.jpg)
+
+A screen that shows the same thing all day can burn in. Every `flip_minutes` (default 30) the display fades out, mirrors the whole layout left to right, and fades back in. The card and radar swap sides, as above. Press `F` to flip by hand, or set `flip_minutes` to 0 to turn it off.
 
 ## Pages
 The display rotates through these automatically. Press `R` to step through them by hand.
