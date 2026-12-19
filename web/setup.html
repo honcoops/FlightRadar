@@ -14,6 +14,12 @@ button{background:#1c6f9c;border:0;margin-top:12px;font-weight:600}button.save{b
 .res.sel{border-color:#ffcf5a}.tg{display:flex;align-items:center;justify-content:space-between;padding:14px;margin-top:10px;border:1px solid #1d3442;border-radius:10px;background:#0b141b;font-size:17px}
 .tg small{display:block;color:#7f98a8;font-size:13px;margin-top:2px}
 .tg input{width:26px;height:26px;accent-color:#2a8f5a;flex:none;margin-left:12px}
+#mapwrap{position:relative;height:340px;margin-top:12px;border:1px solid #1d3442;border-radius:12px;overflow:hidden;background:#0b141b;touch-action:none;cursor:grab;user-select:none}
+#mapwrap.drag{cursor:grabbing}#tiles{position:absolute;inset:0}#tiles img{position:absolute;width:256px;height:256px;pointer-events:none;-webkit-user-drag:none}
+#pinm{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px solid #ffcf5a;border-radius:50%;box-shadow:0 0 0 2px #000a,inset 0 0 0 2px #000a;pointer-events:none}
+#pinm::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#ffcf5a;border-radius:50%}
+#zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}#zoom button{width:44px;height:44px;margin:0;padding:0;font-size:24px;background:#0b141bdd;border:1px solid #1d3442}
+#mapcred{position:absolute;left:6px;bottom:4px;font-size:10px;color:#cfd8dc;text-shadow:0 0 3px #000}
 .msg{margin-top:16px;font-size:16px}.ok{color:#58d68d}.bad{color:#ff7a7a}.dim{color:#7f98a8;font-size:14px}
 </style></head><body>
 <h1>&#9992; Flight Display Setup</h1>
@@ -24,6 +30,13 @@ button{background:#1c6f9c;border:0;margin-top:12px;font-weight:600}button.save{b
 <input id="addr" placeholder="Street, city, state" autocomplete="street-address">
 <button id="find">Find address</button>
 <div id="results"></div>
+<label for="paste">Or paste coordinates / a Google Maps link</label>
+<input id="paste" placeholder="36.0123, -85.0123  or  https://www.google.com/maps/...">
+<label>Drag the map so the yellow ring is on your house</label>
+<div id="mapwrap"><div id="tiles"></div><div id="pinm"></div>
+<div id="zoom"><button id="zin" type="button">+</button><button id="zout" type="button">&minus;</button></div>
+<div id="mapcred">Imagery &copy; Esri, Maxar, Earthstar Geographics</div></div>
+<div class="dim" id="coords"></div>
 <label for="rad">Search radius</label>
 <select id="rad"><option value="10">10 nm (~11 mi)</option><option value="15">15 nm (~17 mi)</option>
 <option value="25" selected>25 nm (~29 mi)</option><option value="40">40 nm (~46 mi)</option><option value="60">60 nm (~69 mi)</option></select>
@@ -61,22 +74,66 @@ button{background:#1c6f9c;border:0;margin-top:12px;font-weight:600}button.save{b
 <p class="dim"><a href="/status" style="color:#8fd3ff">Device status &amp; health</a></p>
 <script>
 const $=i=>document.getElementById(i);let pick=null;
+let baseName="",map={lat:0,lon:0,z:15};const TS=256,tileEls=new Map();
+const cleanName=n=>(n||"").replace(/^\(approximate[^)]*\)\s*/,"");
+const lon2x=(l,z)=>(l+180)/360*2**z, lat2y=(l,z)=>{const r=l*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*2**z};
+const x2lon=(x,z)=>x/2**z*360-180, y2lat=(y,z)=>{const n=Math.PI-2*Math.PI*y/2**z;return 180/Math.PI*Math.atan(Math.sinh(n))};
+function renderMap(){
+  const w=$("mapwrap").clientWidth,h=$("mapwrap").clientHeight,z=map.z,n=2**z;
+  const left=lon2x(map.lon,z)*TS-w/2,top=lat2y(map.lat,z)*TS-h/2,seen=new Set();
+  for(let ty=Math.floor(top/TS);ty<=Math.floor((top+h)/TS);ty++)for(let tx=Math.floor(left/TS);tx<=Math.floor((left+w)/TS);tx++){
+    if(ty<0||ty>=n)continue;const wx=((tx%n)+n)%n,k=z+"/"+wx+"/"+ty+"@"+tx;seen.add(k);
+    let im=tileEls.get(k);
+    if(!im){im=new Image();im.draggable=false;im.src="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+z+"/"+ty+"/"+wx;$("tiles").appendChild(im);tileEls.set(k,im)}
+    im.style.left=(tx*TS-left)+"px";im.style.top=(ty*TS-top)+"px";
+  }
+  for(const[k,im]of tileEls)if(!seen.has(k)){im.remove();tileEls.delete(k)}
+}
+function updatePick(){
+  map.lat=Math.max(-85,Math.min(85,map.lat));
+  pick={name:baseName||"Custom location",lat:+map.lat.toFixed(6),lon:+map.lon.toFixed(6)};
+  $("coords").textContent="Pin: "+pick.lat.toFixed(5)+", "+pick.lon.toFixed(5)+"  (zoom in for a more exact spot)";$("save").disabled=false;
+}
+function setCenter(lat,lon,z){map.lat=lat;map.lon=lon;if(z)map.z=z;tileEls.forEach(i=>i.remove());tileEls.clear();renderMap();updatePick()}
+function zoomBy(d){const z=Math.max(3,Math.min(19,map.z+d));if(z!==map.z){map.z=z;tileEls.forEach(i=>i.remove());tileEls.clear();renderMap()}}
+(()=>{const w=$("mapwrap");let drag=null;
+  w.addEventListener("pointerdown",e=>{if(e.target.closest("#zoom"))return;drag={x:e.clientX,y:e.clientY};w.setPointerCapture(e.pointerId);w.classList.add("drag")});
+  w.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};
+    map.lon=x2lon(lon2x(map.lon,map.z)-dx/TS,map.z);map.lat=y2lat(lat2y(map.lat,map.z)-dy/TS,map.z);renderMap();updatePick()});
+  const end=()=>{drag=null;w.classList.remove("drag")};w.addEventListener("pointerup",end);w.addEventListener("pointercancel",end);
+  w.addEventListener("wheel",e=>{e.preventDefault();zoomBy(e.deltaY<0?1:-1)},{passive:false});
+  w.addEventListener("dblclick",()=>zoomBy(1));
+  $("zin").onclick=()=>zoomBy(1);$("zout").onclick=()=>zoomBy(-1);
+  addEventListener("resize",renderMap);
+})();
+$("paste").addEventListener("change",()=>{
+  const t=$("paste").value;
+  let m=t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/),centerOnly=false;
+  if(!m){m=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);centerOnly=!!m}
+  if(!m)m=t.match(/(-?\d+\.\d+)\s*[, ]\s*(-?\d+\.\d+)/);
+  if(!m){setMsg("Couldn't find coordinates in that. Try: 36.0123, -85.0123","bad");return}
+  const la=+m[1],lo=+m[2];if(!(Math.abs(la)<=90&&Math.abs(lo)<=180)){setMsg("Those numbers are out of range.","bad");return}
+  setCenter(la,lo,centerOnly?15:17);
+  setMsg(centerOnly?"That link only gives the map's center, not your house. Drag the map until the ring is on your house.":"Check the ring is on your house.",centerOnly?"bad":"");
+});
 function setMsg(t,c){$("msg").textContent=t;$("msg").className="msg "+(c||"")}
 fetch("/api/config").then(r=>r.json()).then(c=>{
   $("cur").textContent="Currently: "+(c.address||"no address")+" ("+c.home.lat.toFixed(4)+", "+c.home.lon.toFixed(4)+")";
-  $("addr").value=c.address||"";$("rad").value=String(c.radius_nm);$("units").value=c.units;
+  $("addr").value=cleanName(c.address);$("rad").value=String(c.radius_nm);$("units").value=c.units;
   if(![...$("rad").options].some(o=>o.value==String(c.radius_nm))){const o=new Option(c.radius_nm+" nm",c.radius_nm);$("rad").add(o);$("rad").value=o.value}
   $("pinrow").hidden=!c.pin_required;
   $("t_paths").checked=c.show_paths;$("t_map").checked=c.show_map;$("t_table").checked=c.show_table;$("t_air").checked=c.show_airports;$("t_cnt").checked=c.show_counter;$("t_lanes").checked=c.show_lanes;$("t_routes").checked=c.show_routes;$("t_airways").checked=c.show_airways;$("t_type").checked=!!c.show_type;$("t_hl").checked=c.show_highlights!==false;$("t_stats").checked=c.show_stats!==false;$("t_wx").checked=c.show_weather!==false;$("t_rain").checked=c.show_rain!==false;$("t_snd").checked=c.achievement_sound!==false;$("swin").value=String(c.stats_window_days||0);$("airrad").value=c.airport_radius_mi;$("tsort").value=c.table_sort||"distance";
-  pick={name:c.address,lat:c.home.lat,lon:c.home.lon};$("save").disabled=false;
+  baseName=cleanName(c.address);setCenter(c.home.lat,c.home.lon,15);$("save").disabled=false;
 });
 $("find").onclick=async()=>{
-  setMsg("Searching…");$("results").innerHTML="";pick=null;$("save").disabled=true;
+  setMsg("Searching…");$("results").innerHTML="";
   const j=await (await fetch("/api/geocode?q="+encodeURIComponent($("addr").value))).json();
   if(!j.results.length){setMsg(j.error||"No match. Try adding the city and state, or a nearby town.","bad");return}
   setMsg("Tap the right one:");
   j.results.forEach(r=>{const d=document.createElement("div");d.className="res";d.textContent=r.name;
-    d.onclick=()=>{document.querySelectorAll(".res").forEach(x=>x.classList.remove("sel"));d.classList.add("sel");pick=r;$("save").disabled=false;setMsg("")};
+    d.onclick=()=>{document.querySelectorAll(".res").forEach(x=>x.classList.remove("sel"));d.classList.add("sel");
+      const approx=/^\(approximate/.test(r.name);baseName=cleanName(r.name);setCenter(r.lat,r.lon,approx?14:17);
+      setMsg(approx?"Street not found, so this is the town. Drag the map until the ring is on your house.":"Check the ring is on your house. Drag the map to adjust.",approx?"bad":"")};
     $("results").appendChild(d)});
   if(j.results.length===1)$("results").firstChild.click();
 };

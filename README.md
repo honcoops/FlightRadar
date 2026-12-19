@@ -9,7 +9,7 @@ It runs on a single Raspberry Pi per screen. Python standard library only, no pi
 ## Quick start
 - **Install on a Pi:** see **[INSTALL.md](INSTALL.md)** (Raspberry Pi, ROCK64 and other Linux boards, plus automatic nightly updates).
 - **Try it on a PC:** `python server.py`, then open http://localhost:8080
-- **Configure:** copy `config.example.json` to `config.json` and edit it, or use the setup page at `http://<device-ip>:8080/setup.html` (it asks for the PIN shown on the display).
+- **Configure:** copy `config.example.json` to `config.json` and edit it, or use the setup page at `http://<device-ip>:8080/setup.html` (it asks for the PIN shown on the display). The setup page has a satellite map: search an address, paste coordinates or a Google Maps link, then drag the map so the ring sits on the house. The map tiles load straight from Esri into the browser you use for setup.
   - `address` (geocoded once and cached) **or** `lat` / `lon`
   - `radius_nm`: how far out to look. 15-30 is good for a city.
   - `units`: `imperial` or `metric`
