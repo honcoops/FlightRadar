@@ -1097,7 +1097,14 @@ function rotateView() {
 }
 setInterval(rotateView, 1000);
 
-function frame(now) { renderRadar(Date.now()); renderAlt(Date.now()); requestAnimationFrame(frame); }
+// The radar is redrawn in full each frame, which is heavy on a Pi's CPU. 20 fps looks smooth enough and cuts the load about 3x.
+const FRAME_MS = 1000 / 20; let lastFrame = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - lastFrame < FRAME_MS - 2) return;
+  lastFrame = now;
+  renderRadar(Date.now()); renderAlt(Date.now());
+}
 // ---- manual browsing: arrows / click a table row; Esc or Space returns to auto ----
 function browse(step) {
   const list = airList();
