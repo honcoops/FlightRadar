@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Flight Display</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="app">
+  <section id="card">
+    <div id="idle"><div id="clock"></div><div id="idlemsg">Sky is quiet</div><div id="idlefact"></div><div id="idlesub"></div></div>
+    <div id="plane" hidden>
+      <div id="head">
+        <img id="logo" alt="">
+        <div id="headtext">
+          <div id="callsign"></div>
+          <div id="subline"><span id="badge"></span><span id="airline"></span></div>
+        </div>
+      </div>
+      <div id="tags"></div>
+      <div id="route">
+        <div class="ap"><b id="o_code"></b><span id="o_city"></span></div>
+        <div id="arrow">&#9992;</div>
+        <div class="ap"><b id="d_code"></b><span id="d_city"></span></div>
+      </div>
+      <div id="prog" hidden><div class="bar"><i id="prog_fill"></i></div><span id="prog_txt"></span></div>
+      <div id="stats">
+        <div><label>Altitude</label><b id="s_alt"></b></div>
+        <div><label>Speed</label><b id="s_spd"></b></div>
+        <div><label>Distance</label><b id="s_dst"></b></div>
+        <div><label>Heading</label><b id="s_hdg"></b></div>
+      </div>
+      <div id="acrow"><div id="actext"></div><img id="photo" alt=""></div>
+    </div>
+    <div id="routes" hidden><div id="rt_head"><b>Top routes</b><span id="rt_sub"></span></div><div id="rt_list"></div></div>
+    <div id="corr" hidden><div id="co_head"><b>Busiest lanes</b><span id="co_sub"></span></div><div id="co_list"></div></div>
+    <div id="skystats" hidden><div class="pg_head"><b>Sky stats</b><span id="ss_sub"></span></div><div id="ss_body"></div></div>
+    <div id="airl" hidden><div class="pg_head"><b>By airline</b><span id="al_sub"></span></div><div id="al_list"></div></div>
+    <div id="achv" hidden><div class="pg_head"><b>Achievements</b><span id="ac_sub"></span></div><div id="ac_body"></div></div>
+    <div id="tablewrap"><div id="tbl"></div><div id="pager"></div></div>
+  </section>
+  <section id="radarwrap"><canvas id="radar"></canvas>
+    <div id="counter" class="cbox" hidden><label>Flights today</label><b id="cnt_n">0</b></div>
+    <div id="active" class="cbox" hidden><label>Active flights</label><b id="act_n">0</b></div><div id="timebox" class="cbox"><b id="cb_time"></b></div><div id="wxbox" class="cbox"><b id="wx_temp"></b><span id="wx_txt"></span></div><div id="status"></div><div id="toast" hidden></div></section>
+  <section id="altwrap"><canvas id="alt"></canvas></section>
+</div>
+<script src="app.js"></script></body></html>

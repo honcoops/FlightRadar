@@ -1,0 +1,14 @@
+# per-device data and secrets - never committed, never overwritten by updates
+config.json
+cache.json
+stats*.json
+history*.db*
+photos/
+tiles/
+logos/
+__pycache__/
+*.pyc
+update.log
+pi/kiosk.sh
+backup-pre-location/
+config.json.bak

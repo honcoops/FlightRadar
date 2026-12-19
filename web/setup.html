@@ -1,0 +1,91 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Flight Display Setup</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05090d;color:#dfe9f0;font-family:system-ui,sans-serif;padding:20px;max-width:1040px;margin:auto}
+h1{font-size:22px;color:#ffcf5a}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start;margin-top:8px}
+.card{border:1px solid #1d3442;border-radius:14px;padding:4px 16px 18px;background:#08111705}
+h2{font-size:15px;letter-spacing:.12em;text-transform:uppercase;color:#ffcf5a;margin:16px 0 0;padding-bottom:8px;border-bottom:1px solid #1d3442}
+.card label:not(.tg){margin-top:16px}.card .tg:first-of-type{margin-top:14px}
+#pinrow{max-width:360px;margin-top:8px}label{display:block;margin:18px 0 6px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#7f98a8}
+input,select,button{width:100%;font-size:18px;padding:14px;border-radius:10px;border:1px solid #1d3442;background:#0b141b;color:#dfe9f0}
+button{background:#1c6f9c;border:0;margin-top:12px;font-weight:600}button.save{background:#2a8f5a}
+.res{margin-top:10px;padding:12px;border:1px solid #1d3442;border-radius:10px;background:#0b141b;font-size:15px}
+.res.sel{border-color:#ffcf5a}.tg{display:flex;align-items:center;justify-content:space-between;padding:14px;margin-top:10px;border:1px solid #1d3442;border-radius:10px;background:#0b141b;font-size:17px}
+.tg small{display:block;color:#7f98a8;font-size:13px;margin-top:2px}
+.tg input{width:26px;height:26px;accent-color:#2a8f5a;flex:none;margin-left:12px}
+.msg{margin-top:16px;font-size:16px}.ok{color:#58d68d}.bad{color:#ff7a7a}.dim{color:#7f98a8;font-size:14px}
+</style></head><body>
+<h1>&#9992; Flight Display Setup</h1>
+<div class="dim" id="cur">Loading…</div>
+<div class="cols">
+<section class="card"><h2>Location</h2>
+<label for="addr">Address to watch</label>
+<input id="addr" placeholder="Street, city, state" autocomplete="street-address">
+<button id="find">Find address</button>
+<div id="results"></div>
+<label for="rad">Search radius</label>
+<select id="rad"><option value="10">10 nm (~11 mi)</option><option value="15">15 nm (~17 mi)</option>
+<option value="25" selected>25 nm (~29 mi)</option><option value="40">40 nm (~46 mi)</option><option value="60">60 nm (~69 mi)</option></select>
+<label for="units">Units</label>
+<select id="units"><option value="imperial">Miles / feet / mph</option><option value="metric">Km / meters / km/h</option></select>
+</section>
+<section class="card"><h2>Radar</h2>
+<label class="tg"><span>Aircraft type<small>Show the type (e.g. B738) next to each plane's callsign</small></span><input type="checkbox" id="t_type" checked></label>
+<label class="tg"><span>Flight paths<small>Trails and projected route for every plane</small></span><input type="checkbox" id="t_paths" checked></label>
+<label class="tg"><span>Map background<small>Dark street map under the radar</small></span><input type="checkbox" id="t_map" checked></label>
+<label class="tg"><span>Weather radar<small>Show rain (US NEXRAD, Iowa Mesonet) under the aircraft; hides itself if the feed is down</small></span><input type="checkbox" id="t_rain" checked></label>
+<label class="tg"><span>Achievement sound<small>Play a chime when an achievement unlocks (TV speakers, or a browser tab after you click it once)</small></span><input type="checkbox" id="t_snd" checked></label>
+<label class="tg"><span>Airways overlay<small>Draw J, V and Q airways as dashed lines</small></span><input type="checkbox" id="t_airways" checked></label>
+<label class="tg"><span>Nearby airports<small>Mark airports on the radar; far ones show at the edge</small></span><input type="checkbox" id="t_air" checked></label>
+<label for="airrad">Airport search radius (miles)</label>
+<input id="airrad" type="number" inputmode="numeric" min="10" max="500" value="100">
+</section>
+<section class="card"><h2>Lists &amp; stats</h2>
+<label class="tg"><span>Flight list<small>Table of all nearby aircraft</small></span><input type="checkbox" id="t_table" checked></label>
+<label for="tsort">Flight list order</label>
+<select id="tsort"><option value="distance">Closest first</option><option value="altitude">Highest altitude first</option></select>
+<label class="tg"><span>Highlight interesting aircraft<small>Chips and radar rings for emergencies, military, special and rare aircraft</small></span><input type="checkbox" id="t_hl" checked></label>
+<label class="tg"><span>Stats &amp; achievements pages<small>Sky stats, records, achievements and rare finds in the page rotation</small></span><input type="checkbox" id="t_stats" checked></label>
+<label for="swin">Stats window</label>
+<select id="swin"><option value="0">All time</option><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option></select>
+<label class="tg"><span>Weather<small>Current conditions on the idle screen (open-meteo.com, location rounded to about 1 km)</small></span><input type="checkbox" id="t_wx" checked></label>
+<label class="tg"><span>Flights today counter<small>Distinct flights seen since midnight</small></span><input type="checkbox" id="t_cnt" checked></label>
+<label class="tg"><span>Top routes page<small>Periodically swap the live view for the most common routes</small></span><input type="checkbox" id="t_routes" checked></label>
+<label class="tg"><span>Flight lanes<small>Highlight corridors flights often use (from logged history)</small></span><input type="checkbox" id="t_lanes" checked></label>
+</section>
+</div>
+<div id="pinrow" hidden><label for="pin">Setup PIN</label><input id="pin" type="password" inputmode="numeric"></div>
+<button class="save" id="save" disabled>Save &amp; apply</button>
+<div class="msg" id="msg"></div>
+<p class="dim"><a href="/status" style="color:#8fd3ff">Device status &amp; health</a></p>
+<script>
+const $=i=>document.getElementById(i);let pick=null;
+function setMsg(t,c){$("msg").textContent=t;$("msg").className="msg "+(c||"")}
+fetch("/api/config").then(r=>r.json()).then(c=>{
+  $("cur").textContent="Currently: "+(c.address||"no address")+" ("+c.home.lat.toFixed(4)+", "+c.home.lon.toFixed(4)+")";
+  $("addr").value=c.address||"";$("rad").value=String(c.radius_nm);$("units").value=c.units;
+  if(![...$("rad").options].some(o=>o.value==String(c.radius_nm))){const o=new Option(c.radius_nm+" nm",c.radius_nm);$("rad").add(o);$("rad").value=o.value}
+  $("pinrow").hidden=!c.pin_required;
+  $("t_paths").checked=c.show_paths;$("t_map").checked=c.show_map;$("t_table").checked=c.show_table;$("t_air").checked=c.show_airports;$("t_cnt").checked=c.show_counter;$("t_lanes").checked=c.show_lanes;$("t_routes").checked=c.show_routes;$("t_airways").checked=c.show_airways;$("t_type").checked=!!c.show_type;$("t_hl").checked=c.show_highlights!==false;$("t_stats").checked=c.show_stats!==false;$("t_wx").checked=c.show_weather!==false;$("t_rain").checked=c.show_rain!==false;$("t_snd").checked=c.achievement_sound!==false;$("swin").value=String(c.stats_window_days||0);$("airrad").value=c.airport_radius_mi;$("tsort").value=c.table_sort||"distance";
+  pick={name:c.address,lat:c.home.lat,lon:c.home.lon};$("save").disabled=false;
+});
+$("find").onclick=async()=>{
+  setMsg("Searching…");$("results").innerHTML="";pick=null;$("save").disabled=true;
+  const j=await (await fetch("/api/geocode?q="+encodeURIComponent($("addr").value))).json();
+  if(!j.results.length){setMsg(j.error||"No match. Try adding the city and state, or a nearby town.","bad");return}
+  setMsg("Tap the right one:");
+  j.results.forEach(r=>{const d=document.createElement("div");d.className="res";d.textContent=r.name;
+    d.onclick=()=>{document.querySelectorAll(".res").forEach(x=>x.classList.remove("sel"));d.classList.add("sel");pick=r;$("save").disabled=false;setMsg("")};
+    $("results").appendChild(d)});
+  if(j.results.length===1)$("results").firstChild.click();
+};
+$("save").onclick=async()=>{
+  if(!pick)return;setMsg("Saving…");
+  const r=await fetch("/api/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+    lat:pick.lat,lon:pick.lon,address:pick.name,radius_nm:+$("rad").value,units:$("units").value,pin:$("pin").value,
+    show_paths:$("t_paths").checked,show_map:$("t_map").checked,show_table:$("t_table").checked,show_airports:$("t_air").checked,show_counter:$("t_cnt").checked,show_lanes:$("t_lanes").checked,show_routes:$("t_routes").checked,show_airways:$("t_airways").checked,show_type:$("t_type").checked,show_highlights:$("t_hl").checked,show_stats:$("t_stats").checked,show_weather:$("t_wx").checked,show_rain:$("t_rain").checked,achievement_sound:$("t_snd").checked,stats_window_days:+$("swin").value,table_sort:$("tsort").value,airport_radius_mi:+$("airrad").value||100})});
+  const j=await r.json();
+  if(j.ok){setMsg("Saved! The display is updating now.","ok");$("cur").textContent="Currently: "+pick.name}else setMsg(j.error||"Failed","bad");
+};
+</script></body></html>
