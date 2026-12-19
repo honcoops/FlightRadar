@@ -53,6 +53,9 @@ sudo systemctl enable --now flightdisplay.service
 # 4) Kiosk launcher: waits for the backend, keeps Chromium running (relaunches if it exits, which is how updates reload the page)
 cat > "$DIR/pi/kiosk.sh" <<EOF
 #!/usr/bin/env bash
+# only one kiosk loop may run (labwc and XDG autostart can both start this script)
+exec 9>/tmp/flightdisplay-kiosk.lock
+flock -n 9 || exit 0
 until curl -s http://localhost:8080/api/config >/dev/null; do sleep 2; done
 if [ -n "\$DISPLAY" ] && command -v xset >/dev/null; then xset s off; xset -dpms; xset s noblank; fi
 command -v unclutter >/dev/null && [ -n "\$DISPLAY" ] && (unclutter -idle 1 &)
