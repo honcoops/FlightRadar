@@ -53,6 +53,26 @@ if os.path.exists(CACHE_PATH):
         cache.update(json.load(open(CACHE_PATH, encoding="utf-8")))
     except Exception:
         pass
+# Photos known to be wrong at the source (adsbdb / airport-data.com link some registrations to a picture of a different
+# aircraft, and that picture would then be reused for every plane of the same type). Entries are matched as substrings of
+# the photo URL; add your own to "photo_blocklist" in config.json, or to photo_blocklist.json.
+PHOTO_BLOCK = set()
+try:
+    PHOTO_BLOCK.update(json.load(open(os.path.join(BASE, "photo_blocklist.json"), encoding="utf-8")))
+except Exception:
+    pass
+PHOTO_BLOCK.update(str(x) for x in (cfg.get("photo_blocklist") or []))
+
+
+def bad_photo(u):
+    return bool(u) and any(b and b in u for b in PHOTO_BLOCK)
+
+
+for _a in cache["aircraft"].values():
+    if _a and bad_photo(_a.get("photo")):
+        _a["photo"] = None
+for _k in [k for k, v in cache["type_photo"].items() if bad_photo(v)]:
+    del cache["type_photo"][_k]
 # drop route entries cached before airline_iata existed so they refresh once
 for _k in [k for k, e in cache["route"].items() if e.get("v") and "candidates" not in e["v"]]:
     del cache["route"][_k]
@@ -466,7 +486,7 @@ def lookup_aircraft(hexid):
         if ac:
             val = {"type": ac.get("type"), "manufacturer": ac.get("manufacturer"),
                    "owner": ac.get("registered_owner"), "reg": ac.get("registration"),
-                   "photo": ac.get("url_photo_thumbnail") or ac.get("url_photo")}
+                   "photo": None if bad_photo(ac.get("url_photo_thumbnail") or ac.get("url_photo")) else (ac.get("url_photo_thumbnail") or ac.get("url_photo"))}
         cache["aircraft"][hexid] = val
         if val and val["photo"]:
             photo_set.add(val["photo"])
