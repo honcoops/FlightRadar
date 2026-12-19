@@ -56,11 +56,15 @@ cat > "$DIR/pi/kiosk.sh" <<EOF
 until curl -s http://localhost:8080/api/config >/dev/null; do sleep 2; done
 if [ -n "\$DISPLAY" ] && command -v xset >/dev/null; then xset s off; xset -dpms; xset s noblank; fi
 command -v unclutter >/dev/null && [ -n "\$DISPLAY" ] && (unclutter -idle 1 &)
+delay=2
 while true; do
+  start=\$(date +%s)
   $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run \\
     --disable-session-crashed-bubble --check-for-update-interval=31536000 \\
     --password-store=basic --autoplay-policy=no-user-gesture-required http://localhost:8080/
-  sleep 2
+  # ran a while = normal exit (update reload): relaunch fast. Died within 30 s = crash: back off up to 60 s
+  if [ \$((\$(date +%s) - start)) -ge 30 ]; then delay=2; else delay=\$((delay < 5 ? 5 : delay * 2)); [ \$delay -gt 60 ] && delay=60; fi
+  sleep \$delay
 done
 EOF
 chmod +x "$DIR/pi/kiosk.sh"
