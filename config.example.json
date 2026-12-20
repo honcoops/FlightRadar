@@ -4,6 +4,7 @@
   "poll_seconds": 5,
   "port": 8080,
   "units": "imperial",
+  "timezone": "auto",
   "sources": [
     "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}",
     "https://api.airplanes.live/v2/point/{lat}/{lon}/{radius}",

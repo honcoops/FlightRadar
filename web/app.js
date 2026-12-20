@@ -85,7 +85,15 @@ function phaseText(f, trip) {
 // ---- sky stats / achievements ----
 let stats = null, statsAt = 0, statsBusy = false;
 let radarHits = [], altHits = [];           // clickable plane positions (CSS px on their canvas), refreshed every frame
-const fdate = ts => new Date(ts*1000).toLocaleDateString([], {month:"short", day:"numeric", year:"numeric"});
+// Times are shown in the display's own time zone (cfg.timezone, set from the location or in setup), not the Pi's or browser's.
+let _tzOk = null;
+const tzOpt = () => {
+  const z = cfg && cfg.timezone;
+  if (!z) return {};
+  if (!_tzOk || _tzOk.z !== z) { let ok = true; try { new Intl.DateTimeFormat([], {timeZone: z}); } catch (e) { ok = false; } _tzOk = {z, ok}; }
+  return _tzOk.ok ? {timeZone: z} : {};
+};
+const fdate = (ts, o) => new Date(ts*1000).toLocaleDateString([], {month:"short", day:"numeric", year:"numeric", ...(o || tzOpt())});
 const fmtFt = ft => imperial() ? Math.round(ft).toLocaleString()+" ft" : Math.round(ft*0.3048).toLocaleString()+" m";
 const TIERC = ["#3a4a56", "#c2793a", "#b9c3cc", "#ffcf5a", "#7fe0d0", "#b388ff"];
 const tierColor = t => TIERC[Math.min(TIERC.length-1, Math.ceil(t/2))];
@@ -118,7 +126,7 @@ function renderStatsPage() {
   h += kv("Closest", rec(R.near, fmtDist));
   if (R.speed) h += kv("Fastest", rec(R.speed, fmtSpd));
   if (R.stay) h += kv("Longest stay", rec(R.stay, v => fmtDur(v/60)));
-  h += kv("Busiest day", stats.busiest_day ? stats.busiest_day.n.toLocaleString()+' flights<small>'+fdate(new Date(stats.busiest_day.date+"T12:00:00").getTime()/1000)+'</small>' : "—");
+  h += kv("Busiest day", stats.busiest_day ? stats.busiest_day.n.toLocaleString()+' flights<small>'+fdate(new Date(stats.busiest_day.date+"T12:00:00Z").getTime()/1000, {timeZone:"UTC"})+'</small>' : "—");
   h += kv("Busiest hour", stats.busiest_hour ? new Date(2000,0,1,stats.busiest_hour.hour).toLocaleTimeString([], {hour:"numeric"})+'<small>'+stats.busiest_hour.n.toLocaleString()+' flights</small>' : "—");
   if ($("ss_body").dataset.h !== h) { $("ss_body").innerHTML = h; $("ss_body").dataset.h = h; }
 }
@@ -374,7 +382,7 @@ function renderCard(now) {
   if (f) ensureHist(f.hex);
   $("idle").hidden = !!f; $("plane").hidden = !f;
   $("timebox").style.display = f ? "" : "none";           // the big idle clock covers it when nothing is flying
-  if (f) $("cb_time").textContent = new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  if (f) $("cb_time").textContent = new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit", ...tzOpt()});
   $("wxbox").style.display = wxNow ? "" : "none";
   if (wxNow) {
     $("wx_temp").textContent = wxNow.temp+"°"+wxNow.unit;
@@ -382,7 +390,7 @@ function renderCard(now) {
   }
   if (!f) {
     const d = new Date();
-    $("clock").textContent = d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+    $("clock").textContent = d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit", ...tzOpt()});
     $("idlemsg").textContent = planes.length ? planes.length+" aircraft on the ground nearby"+(planes.length===1 && planes[0].near_ap ? " ("+planes[0].near_ap+")" : "") : "Sky is quiet";
     $("idlefact").textContent = idleFact();
     $("idlesub").innerHTML = cfg ? "Watching within "+fmtDist(cfg.radius_nm)+" of home<br>Setup from your phone: "+esc(cfg.setup_url)+(cfg.setup_pin_hint ? "<br>Setup PIN: "+esc(cfg.setup_pin_hint) : "")+(cfg.status_url ? "<br>Status: "+esc(cfg.status_url) : "") : "";
@@ -564,7 +572,7 @@ function drawRain(W,H,cx,cy,R,scale,toXY) {
   }
   if (!rainLoaded) return;                                 // feed down / nothing arrived: show no layer and no stamp
   ctx.globalAlpha = 0.42; ctx.drawImage(rainCv, 0, 0, W, H); ctx.globalAlpha = 1;
-  const t = new Date(rainValid).toLocaleTimeString([], {hour:"numeric", minute:"2-digit"});
+  const t = new Date(rainValid).toLocaleTimeString([], {hour:"numeric", minute:"2-digit", ...tzOpt()});
   ctx.font = "11px sans-serif"; ctx.textAlign = "left"; ctx.fillStyle = "rgba(160,180,195,.7)";
   // frames come about every 5 minutes: count down to the next one (we re-check every 30 s; "updating" once it is due)
   const left = Math.round((Date.parse(rainValid) + 300000 - (Date.now() - skewMs)) / 1000);
@@ -896,7 +904,7 @@ async function loadRoutes() {
 function renderRoutesList() {
   if (!routes) return;
   const rs = routes.routes, mx = Math.max(1, ...rs.map(r => r.n));
-  const since = routes.since ? new Date(routes.since*1000).toLocaleDateString([], {month:"short", day:"numeric"}) : "";
+  const since = routes.since ? new Date(routes.since*1000).toLocaleDateString([], {month:"short", day:"numeric", ...tzOpt()}) : "";
   $("rt_sub").textContent = routes.flights.toLocaleString()+" flights with a known route"+(since ? " since "+since : "");
   $("rt_list").innerHTML = rs.map((r,i) => '<div class="rr"><i style="background:'+C_ROUTE[i%C_ROUTE.length]+'"></i>'
     + '<div class="code">'+esc(r.o)+'<em>'+(r.rev ? "⇄" : "→")+'</em>'+esc(r.d)+'</div>'
@@ -970,7 +978,7 @@ async function loadCorr() {
 function renderCorrList() {
   if (!corr) return;
   const rs = corr.corridors, mx = Math.max(1, ...rs.map(r => r.n));
-  const since = corr.since ? new Date(corr.since*1000).toLocaleDateString([], {month:"short", day:"numeric"}) : "";
+  const since = corr.since ? new Date(corr.since*1000).toLocaleDateString([], {month:"short", day:"numeric", ...tzOpt()}) : "";
   $("co_sub").textContent = "flights grouped by position and heading"+(since ? " since "+since : "");
   $("co_list").innerHTML = rs.map((r,i) => '<div class="rr"><i style="background:'+C_ROUTE[i%C_ROUTE.length]+'"></i>'
     + '<div class="code">'+(i+1)+'<em>·</em>'+esc(r.dir)+(r.n2 ? '<em>⇄</em>'+esc(r.dir2) : '<em>'+r.brg+'°</em>')+(r.awy && r.awy.length ? '<em class="aw">'+esc(r.awy.join(" / "))+'</em>' : '')+'</div>'

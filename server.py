@@ -259,6 +259,52 @@ def resolve_home():
 
 HOME = resolve_home()
 
+# ---- time zone: set by the app (from the location, or "timezone" in config.json), not by whatever the Pi's OS is set to ----
+TZ_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}$")
+TZ_NAME = None
+
+
+def detect_tz(lat, lon):
+    """IANA zone name for a position, from open-meteo (the same service as the weather; the location is rounded to ~1 km)."""
+    try:
+        j = http_json("https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m&timezone=auto" % (lat, lon), timeout=6)
+        z = j.get("timezone")
+        return z if isinstance(z, str) and TZ_RE.match(z) else None
+    except Exception:
+        return None
+
+
+def refresh_tz():
+    """Work out the zone (explicit setting, else detected for HOME and remembered) and make the server's clock follow it."""
+    global TZ_NAME
+    want = str(cfg.get("timezone") or "").strip()
+    if want and want.lower() != "auto" and TZ_RE.match(want):
+        name = want
+    else:
+        key = "%.1f,%.1f" % HOME
+        tzc = cache.setdefault("tz", {})
+        name = tzc.get(key)
+        if not name:
+            name = detect_tz(*HOME)
+            if name:
+                tzc[key] = name
+                save_cache()
+    TZ_NAME = name
+    if name and hasattr(time, "tzset"):            # Linux / macOS: this also drives sqlite's 'localtime'
+        os.environ["TZ"] = name
+        time.tzset()
+
+
+refresh_tz()
+
+
+def _tz_retry():
+    """Offline at boot? Keep trying quietly until the zone is known."""
+    while TZ_NAME is None and str(cfg.get("timezone") or "auto").lower() == "auto":
+        time.sleep(60)
+        refresh_tz()
+
+
 # No PIN configured: make one, so a fresh install isn't open to everyone on the network. It is printed here, kept in
 # config.json, and shown on the display itself (never to other devices). Set "allow_open_setup": true to opt out.
 if not str(cfg.get("setup_pin") or "") and not cfg.get("allow_open_setup"):
@@ -1512,6 +1558,7 @@ def stats_days(v):
 def current_config():
     return {"home": {"lat": HOME[0], "lon": HOME[1]}, "radius_nm": cfg["radius_nm"],
             "units": cfg.get("units", "imperial"), "address": cfg.get("address", ""),
+            "timezone": TZ_NAME, "timezone_setting": str(cfg.get("timezone") or "auto"),
             "pin_required": bool(cfg.get("setup_pin")),
             "show_paths": bool(cfg.get("show_paths", True)), "show_map": bool(cfg.get("show_map", True)),
             "show_table": bool(cfg.get("show_table", True)),
@@ -2070,8 +2117,12 @@ class Handler(SimpleHTTPRequestHandler):
             if "airport_radius_mi" in b:
                 cfg["airport_radius_mi"] = max(10, min(500, float(b["airport_radius_mi"])))
             cfg.update(lat=lat, lon=lon, address=str(b.get("address", ""))[:200], radius_nm=radius, units=units)
+            if "timezone" in b:
+                tzv = str(b["timezone"] or "auto").strip()
+                cfg["timezone"] = tzv if tzv.lower() == "auto" or TZ_RE.match(tzv) else "auto"
             save_cfg()
             HOME = (lat, lon)
+            refresh_tz()
             raw_planes = []
             if loc_key(HOME) != CUR_LOC:
                 open_location()                           # separate history / achievements / today's count per place
@@ -2086,6 +2137,7 @@ if __name__ == "__main__":
     print("Home: %.5f, %.5f  radius %s nm" % (HOME[0], HOME[1], cfg["radius_nm"]))
     if not cfg.get("setup_pin"):
         print('WARNING: "allow_open_setup" is on and "setup_pin" is empty: anyone on your network can change the settings.')
+    threading.Thread(target=_tz_retry, daemon=True).start()
     threading.Thread(target=poll_loop, daemon=True).start()
     threading.Thread(target=load_airports, daemon=True).start()
     threading.Thread(target=prefetch_assets, daemon=True).start()

@@ -13,6 +13,7 @@ It runs on a single Raspberry Pi per screen. Python standard library only, no pi
   - `address` (geocoded once and cached) **or** `lat` / `lon`
   - `radius_nm`: how far out to look. 15-30 is good for a city.
   - `units`: `imperial` or `metric`
+  - `timezone`: `"auto"` (default: found from the location) or a zone name such as `"America/Chicago"`. The clock, "flights today" and the date on the stats pages all use it, whatever the Pi's own clock is set to.
 
 ## The radar
 ![Radar close-up](docs/screenshots/radar.jpg)
