@@ -836,6 +836,25 @@ def open_location():
                 hist["error"] = "insights disabled: %s" % e
 
 
+def reset_stats():
+    """Start this location's sightings, achievements, records, flight log and today's count from zero.
+    Map trails (recent positions) and the lane counts are kept."""
+    global ins
+    with dblock:
+        if not db:
+            raise ValueError("History is disabled on this device, so there is nothing to reset")
+        flush_db(True)
+        for t in ("spotted", "records", "achv", "events", "flights"):
+            db.execute("DELETE FROM " + t)
+        db.execute("DELETE FROM meta WHERE k IN ('spotted_v1', 'stay_v1')")
+        db.commit()
+        if ins:                                   # forget what is held in memory too, or the next flush would write it back
+            ins.sp.clear(); ins.type_n.clear(); ins.rec.clear(); ins.rec_dirty.clear(); ins.tiers.clear()
+            ins.toasts, ins.ev_pend, ins.n_emerg = [], [], 0
+        seen.clear()                              # open_location() saves this set to the stats file, then reloads it
+        open_location()
+
+
 def _session(hexid, now):
     row = db.execute("SELECT id, first_ts, callsign, reg, type, origin, dest, min_dist, max_alt, pts FROM flights "
                      "WHERE hex=? AND last_ts>=? ORDER BY last_ts DESC LIMIT 1", (hexid, now - SESSION_GAP)).fetchone()
@@ -2075,7 +2094,7 @@ class Handler(SimpleHTTPRequestHandler):
         global HOME, raw_planes, cfg_ver
         if not self.host_ok():
             return self.deny(403, "Unrecognised host name. Add it to allowed_hosts in config.json.")
-        if self.path.split("?")[0] != "/api/setup":
+        if self.path.split("?")[0] not in ("/api/setup", "/api/reset"):
             return self.send_json({"error": "not found"}, 404)
         # a page on another site can't set this header, and a JSON content type forces a CORS preflight that we never approve
         origin = self.headers.get("Origin")
@@ -2102,6 +2121,11 @@ class Handler(SimpleHTTPRequestHandler):
                     PIN_RL.hit(ip)
                     return self.deny(403, "Wrong PIN")
                 PIN_RL.reset(ip)
+            if self.path.split("?")[0] == "/api/reset":
+                if b.get("confirm") is not True:
+                    raise ValueError("Confirmation missing")
+                reset_stats()
+                return self.send_json({"ok": True})
             lat, lon = float(b["lat"]), float(b["lon"])
             if not (-90 <= lat <= 90 and -180 <= lon <= 180):
                 raise ValueError("coordinates out of range")

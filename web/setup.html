@@ -20,6 +20,7 @@ button{background:#1c6f9c;border:0;margin-top:12px;font-weight:600}button.save{b
 #pinm::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#ffcf5a;border-radius:50%}
 #zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}#zoom button{width:44px;height:44px;margin:0;padding:0;font-size:24px;background:#0b141bdd;border:1px solid #1d3442}
 #mapcred{position:absolute;left:6px;bottom:4px;font-size:10px;color:#cfd8dc;text-shadow:0 0 3px #000}
+button.danger{background:#a83b3b}button:disabled{opacity:.45}
 .msg{margin-top:16px;font-size:16px}.ok{color:#58d68d}.bad{color:#ff7a7a}.dim{color:#7f98a8;font-size:14px}
 </style></head><body>
 <h1>&#9992; Flight Display Setup</h1>
@@ -70,6 +71,10 @@ button{background:#1c6f9c;border:0;margin-top:12px;font-weight:600}button.save{b
 <label class="tg"><span>Top routes page<small>Periodically swap the live view for the most common routes</small></span><input type="checkbox" id="t_routes" checked></label>
 <label class="tg"><span>Flight lanes<small>Highlight corridors flights often use (from logged history)</small></span><input type="checkbox" id="t_lanes" checked></label>
 </section>
+<section class="card" style="margin-top:18px"><h2>Reset</h2>
+<p class="dim">Start the achievements, rare finds, records, stats pages, flight log and today's count from zero for this location. Map trails and busy lanes are kept. This can't be undone.</p>
+<label class="tg"><span>I want to reset them<small>Tick to unlock the button</small></span><input type="checkbox" id="rs_ok"></label>
+<button class="danger" id="rs_go" disabled>Reset achievements &amp; stats</button></section>
 </div>
 <div id="pinrow" hidden><label for="pin">Setup PIN</label><input id="pin" type="password" inputmode="numeric"></div>
 <button class="save" id="save" disabled>Save &amp; apply</button>
@@ -146,6 +151,13 @@ $("find").onclick=async()=>{
       setMsg(approx?"Street not found, so this is the town. Drag the map until the ring is on your house.":"Check the ring is on your house. Drag the map to adjust.",approx?"bad":"")};
     $("results").appendChild(d)});
   if(j.results.length===1)$("results").firstChild.click();
+};
+$("rs_ok").onchange=()=>{$("rs_go").disabled=!$("rs_ok").checked};
+$("rs_go").onclick=async()=>{
+  if(!$("rs_ok").checked)return;setMsg("Resetting…");
+  const r=await fetch("/api/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:true,pin:$("pin").value})});
+  const j=await r.json();$("rs_ok").checked=false;$("rs_go").disabled=true;
+  setMsg(j.ok?"Done. Achievements and stats are back to zero.":(j.error||"Failed"),j.ok?"ok":"bad");
 };
 $("save").onclick=async()=>{
   if(!pick)return;setMsg("Saving…");
