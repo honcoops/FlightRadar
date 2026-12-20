@@ -1672,6 +1672,10 @@ def tile_allowed(z, x, y):
 
 
 RAIN_URL = "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/nexrad-n0q-900913/{z}/{x}/{y}.png"
+# A fixed-time frame (ridge::USCOMP-N0Q-YYYYMMDDHHMM) so every tile on screen is the same radar frame. The plain "current"
+# layer is cached per tile by the Mesonet, so tiles fetched a moment apart can come from different frames and show a
+# visible step (older rain sits southwest of newer rain).
+RAIN_TS_URL = "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/ridge::USCOMP-N0Q-{stamp}/{z}/{x}/{y}.png"
 RAIN_META_URL = "https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.json"
 RAIN_TTL = 300                    # NEXRAD composite refreshes about every 5 minutes
 rain_tiles = {}                   # (z, x, y) -> (fetched_at, png bytes)
@@ -1679,14 +1683,27 @@ rain_meta = {"at": 0, "valid": None}
 rain_lock = threading.Lock()
 
 
-def rain_tile(z, x, y):
-    """Latest NEXRAD composite tile (transparent PNG), memory-cached for 5 minutes; None if the feed is down."""
-    k = (z, x, y)
+def rain_frame(valid):
+    """The frame time the display asked for (its own ?v=), if it looks sane and is recent; otherwise the newest frame."""
+    if valid and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", valid):
+        import calendar
+        try:
+            if 0 <= time.time() - calendar.timegm(time.strptime(valid, "%Y-%m-%dT%H:%M:%SZ")) <= 60 * 60:
+                return valid
+        except ValueError:
+            pass
+    return rain_valid()
+
+
+def rain_tile(z, x, y, valid=None):
+    """NEXRAD composite tile (transparent PNG) for one specific radar frame, so a whole screen is one consistent frame.
+    Memory-cached per frame; None if the feed is down."""
     now = time.time()
-    cur = rain_valid()                            # time of the newest radar frame; a cached tile is good until a newer frame appears
+    cur = rain_frame(valid)                       # frame time (UTC ISO) or None when the feed is unreachable
+    k = (z, x, y, cur)
     with rain_lock:
         e = rain_tiles.get(k)
-        if e and (e[2] == cur if cur else now - e[0] < RAIN_TTL):
+        if e and (cur or now - e[0] < RAIN_TTL):  # a frame's tiles never change; without a frame time fall back to a 5 min TTL
             return e[1]
     data = None
     if tile_allowed(z, x, y) and RAIN_RL.allow():
@@ -1694,7 +1711,8 @@ def rain_tile(z, x, y):
         demo = cfg.get("rain_demo")               # testing aid: [dx, dy] in z5 tiles - show rain from somewhere else, e.g. [0, -1] = one z5 tile north
         if isinstance(demo, list) and len(demo) == 2:
             sx, sy = [int(round(float(v) * 2 ** (z - 5))) for v in demo]
-        url = RAIN_URL.format(z=z, x=(x + sx) % 2 ** z, y=min(max(y + sy, 0), 2 ** z - 1))
+        tx, ty = (x + sx) % 2 ** z, min(max(y + sy, 0), 2 ** z - 1)
+        url = RAIN_TS_URL.format(stamp=re.sub(r"\D", "", cur)[:12], z=z, x=tx, y=ty) if cur else RAIN_URL.format(z=z, x=tx, y=ty)
         for attempt in range(3):                  # the Mesonet drops the odd TLS / TCP connection: retry before giving up
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=8) as r:
@@ -1734,6 +1752,12 @@ def rain_valid():
     except Exception:
         valid = None
     with rain_lock:
+        # A new frame is announced a minute after it first appears: for the first seconds the Mesonet hands out a
+        # placeholder for its tiles, and a screen that cached those would show holes until the next frame.
+        if valid and valid != rain_meta.get("latest"):
+            rain_meta["prev"], rain_meta["latest"], rain_meta["since"] = rain_meta.get("latest"), valid, now
+        if valid and rain_meta.get("prev") and now - rain_meta["since"] < 60:
+            valid = rain_meta["prev"]
         rain_meta["valid"] = valid
     return valid
 
@@ -1894,7 +1918,7 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             z, x, y = [int(v) for v in rest.replace(".png", "").split("/")]
             if 3 <= z <= 12 and 0 <= x < 2 ** z and 0 <= y < 2 ** z and cfg.get("show_rain", True):
-                data = rain_tile(z, x, y)
+                data = rain_tile(z, x, y, urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("v", [None])[0])
         except Exception:
             data = None
         if data:
