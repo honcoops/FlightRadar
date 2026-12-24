@@ -6,9 +6,8 @@
   "units": "imperial",
   "timezone": "auto",
   "sources": [
-    "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}",
-    "https://api.airplanes.live/v2/point/{lat}/{lon}/{radius}",
-    "https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{radius}"
+    "https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{radius}",
+    "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
   ],
   "setup_pin": "",
   "allowed_hosts": [],

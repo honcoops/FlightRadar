@@ -30,7 +30,7 @@ It runs on a single Raspberry Pi per screen. Python standard library only, no pi
 A screen that shows the same thing all day can burn in. Every `flip_minutes` (default 30) the display fades out, mirrors the whole layout left to right, and fades back in. The card and radar swap sides, as above. Press `F` to flip by hand, or set `flip_minutes` to 0 to turn it off.
 
 ## Pages
-The display rotates through these automatically. Press `R` to step through them by hand.
+The display rotates through these automatically. Press `R` to step through them by hand, or `H` to halt on the current screen (and again to resume). To stop cycling altogether, turn off **Cycle screens** on the setup page.
 
 | | |
 |---|---|
@@ -50,7 +50,7 @@ The display rotates through these automatically. Press `R` to step through them 
 Routes page timing: `routes_every_s` (default 90) and `routes_dwell_s` (default 20); turn it off with `show_routes`. The live view stays up while a plane is overhead or you are browsing with the arrow keys.
 
 ## Data sources (all free, non-commercial)
-- **Positions:** adsb.lol, then airplanes.live, then adsb.fi (automatic fallback, see `sources`). adsb.lol data is licensed under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and the display credits it on screen.
+- **Positions:** [adsb.fi](https://adsb.fi), with adsb.lol as the fallback (see `sources`). A feed that refuses or rate-limits is paused before it is tried again. adsb.lol allows 500 requests a day without a key (set `adsblol_key` for more). adsb.lol data is licensed under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and the display credits it on screen.
 - **Route, airline, aircraft type, photo:** adsb.lol route database and adsbdb.com, cached in `cache.json` and `photos/`.
 - **Weather:** open-meteo.com (no key). Only your location, rounded to about 1 km, is sent.
 - **Map and radar tiles:** Esri World Dark Gray basemap and Iowa Mesonet weather radar, fetched on demand and cached.

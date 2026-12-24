@@ -59,6 +59,7 @@ button.danger{background:#a83b3b}button:disabled{opacity:.45}
 <input id="airrad" type="number" inputmode="numeric" min="10" max="500" value="100">
 </section>
 <section class="card"><h2>Lists &amp; stats</h2>
+<label class="tg"><span>Cycle screens<small>Rotate to the routes and stats pages by itself. Off = stay on the live view (H on a keyboard halts on any page)</small></span><input type="checkbox" id="t_cycle" checked></label>
 <label class="tg"><span>Flight list<small>Table of all nearby aircraft</small></span><input type="checkbox" id="t_table" checked></label>
 <label for="tsort">Flight list order</label>
 <select id="tsort"><option value="distance">Closest first</option><option value="altitude">Highest altitude first</option></select>
@@ -137,7 +138,7 @@ fetch("/api/config").then(r=>r.json()).then(c=>{
   $("addr").value=cleanName(c.address);$("rad").value=String(c.radius_nm);$("units").value=c.units;
   if(![...$("rad").options].some(o=>o.value==String(c.radius_nm))){const o=new Option(c.radius_nm+" nm",c.radius_nm);$("rad").add(o);$("rad").value=o.value}
   $("pinrow").hidden=!c.pin_required;
-  $("t_paths").checked=c.show_paths;$("t_map").checked=c.show_map;$("t_table").checked=c.show_table;$("t_air").checked=c.show_airports;$("t_cnt").checked=c.show_counter;$("t_lanes").checked=c.show_lanes;$("t_routes").checked=c.show_routes;$("t_airways").checked=c.show_airways;$("t_type").checked=!!c.show_type;$("t_hl").checked=c.show_highlights!==false;$("t_stats").checked=c.show_stats!==false;$("t_wx").checked=c.show_weather!==false;$("t_rain").checked=c.show_rain!==false;$("t_snd").checked=c.achievement_sound!==false;$("swin").value=String(c.stats_window_days||0);$("airrad").value=c.airport_radius_mi;$("tsort").value=c.table_sort||"distance";
+  $("t_paths").checked=c.show_paths;$("t_map").checked=c.show_map;$("t_table").checked=c.show_table;$("t_air").checked=c.show_airports;$("t_cnt").checked=c.show_counter;$("t_lanes").checked=c.show_lanes;$("t_routes").checked=c.show_routes;$("t_airways").checked=c.show_airways;$("t_type").checked=!!c.show_type;$("t_hl").checked=c.show_highlights!==false;$("t_stats").checked=c.show_stats!==false;$("t_wx").checked=c.show_weather!==false;$("t_rain").checked=c.show_rain!==false;$("t_snd").checked=c.achievement_sound!==false;$("t_cycle").checked=c.cycle_pages!==false;$("swin").value=String(c.stats_window_days||0);$("airrad").value=c.airport_radius_mi;$("tsort").value=c.table_sort||"distance";
   fillTz(c);baseName=cleanName(c.address);setCenter(c.home.lat,c.home.lon,15);$("save").disabled=false;
 });
 $("find").onclick=async()=>{
@@ -163,7 +164,7 @@ $("save").onclick=async()=>{
   if(!pick)return;setMsg("Saving…");
   const r=await fetch("/api/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
     lat:pick.lat,lon:pick.lon,address:pick.name,radius_nm:+$("rad").value,units:$("units").value,timezone:$("tz").value,pin:$("pin").value,
-    show_paths:$("t_paths").checked,show_map:$("t_map").checked,show_table:$("t_table").checked,show_airports:$("t_air").checked,show_counter:$("t_cnt").checked,show_lanes:$("t_lanes").checked,show_routes:$("t_routes").checked,show_airways:$("t_airways").checked,show_type:$("t_type").checked,show_highlights:$("t_hl").checked,show_stats:$("t_stats").checked,show_weather:$("t_wx").checked,show_rain:$("t_rain").checked,achievement_sound:$("t_snd").checked,stats_window_days:+$("swin").value,table_sort:$("tsort").value,airport_radius_mi:+$("airrad").value||100})});
+    show_paths:$("t_paths").checked,show_map:$("t_map").checked,show_table:$("t_table").checked,show_airports:$("t_air").checked,show_counter:$("t_cnt").checked,show_lanes:$("t_lanes").checked,show_routes:$("t_routes").checked,show_airways:$("t_airways").checked,show_type:$("t_type").checked,show_highlights:$("t_hl").checked,show_stats:$("t_stats").checked,show_weather:$("t_wx").checked,show_rain:$("t_rain").checked,achievement_sound:$("t_snd").checked,cycle_pages:$("t_cycle").checked,stats_window_days:+$("swin").value,table_sort:$("tsort").value,airport_radius_mi:+$("airrad").value||100})});
   const j=await r.json();
   if(j.ok){setMsg("Saved! The display is updating now.","ok");$("cur").textContent="Currently: "+pick.name}else setMsg(j.error||"Failed","bad");
 };

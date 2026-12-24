@@ -80,6 +80,13 @@ for _k in ("show_paths", "show_map", "show_table", "show_airports", "show_counte
            "show_stats", "show_weather", "show_highlights", "show_rain", "achievement_sound"):
     cfg.setdefault(_k, True)
 cfg.setdefault("show_type", True)
+cfg.setdefault("cycle_pages", True)     # rotate to the routes / stats pages automatically; False = stay on the live view
+# Installs still on the original feed list move to the current one (airplanes.live now needs a key, adsb.lol allows 500 requests a day).
+_ADSBFI = "https://opendata.adsb.fi/api/v3/lat/{lat}/lon/{lon}/dist/{radius}"
+_ADSBLOL = "https://api.adsb.lol/v2/point/{lat}/{lon}/{radius}"
+if cfg.get("sources") == [_ADSBLOL, "https://api.airplanes.live/v2/point/{lat}/{lon}/{radius}",
+                          "https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{radius}"]:
+    cfg["sources"] = [_ADSBFI, _ADSBLOL]
 cfg.setdefault("flip_minutes", 30)      # minutes between mirror-flips of the whole layout (burn-in protection); 0 = never
 cfg.setdefault("routes_every_s", 90)     # seconds on the live view between visits to the top-routes page
 cfg.setdefault("routes_dwell_s", 20)     # seconds the top-routes page stays up
@@ -556,25 +563,39 @@ feed_stats = {}         # feed host -> counters, shown on the status page
 clients = {}            # client ip -> last time it asked for /api/state (is the kiosk browser alive?)
 
 
+def backoff_s(err, fails):
+    """How long to leave a feed alone after it fails, so a refusal or a rate limit isn't hammered every poll."""
+    code = getattr(err, "code", None)
+    if code in (401, 403):
+        return 3600                                       # refused (needs a key / blocked): retrying soon won't help
+    wait = str((getattr(err, "headers", None) or {}).get("Retry-After", ""))
+    if wait.isdigit():
+        return max(5, min(int(wait), 6 * 3600))           # the feed says when to come back
+    return min((10 if code == 429 else 5) * 2 ** min(fails - 1, 6), 300)
+
+
 def fetch_aircraft():
     last = None
     r = cfg["radius_nm"]
     for tpl in cfg["sources"]:
         url = tpl.format(lat=HOME[0], lon=HOME[1], radius=r)
+        host = urllib.parse.urlparse(url).netloc
+        fs = feed_stats.setdefault(host, {"ok": 0, "fail": 0, "last_ok": 0, "last_err": None, "streak": 0, "until": 0})
+        if time.time() < fs["until"]:
+            last = last or "%s: %s" % (host, fs["last_err"])
+            continue
         try:
-            host = urllib.parse.urlparse(url).netloc
             hdr = {"x-api-key": cfg["adsblol_key"]} if host == "api.adsb.lol" and cfg.get("adsblol_key") else None
             j = http_json(url, headers=hdr)
             ac = j.get("ac") if "ac" in j else j.get("aircraft")
-            fs = feed_stats.setdefault(host, {"ok": 0, "fail": 0, "last_ok": 0, "last_err": None})
             fs["ok"] += 1
-            fs["last_ok"] = time.time()
-            return ac or [], urllib.parse.urlparse(url).netloc
+            fs.update(last_ok=time.time(), streak=0, until=0)
+            return ac or [], host
         except Exception as e:
-            last = "%s: %s" % (urllib.parse.urlparse(url).netloc, e)
-            fs = feed_stats.setdefault(urllib.parse.urlparse(url).netloc, {"ok": 0, "fail": 0, "last_ok": 0, "last_err": None})
+            last = "%s: %s" % (host, e)
             fs["fail"] += 1
-            fs["last_err"] = str(e)[:160]
+            fs["streak"] += 1
+            fs.update(last_err=str(e)[:160], until=time.time() + backoff_s(e, fs["streak"]))
     raise RuntimeError(last)
 
 
@@ -1398,7 +1419,8 @@ def poll_loop():
                 state.update(ts=time.time(), source=src, error=None)
         except Exception as e:
             with lock:
-                state["error"] = str(e)
+                if time.time() - state["ts"] > 30:        # one missed poll while a feed rests isn't worth an alarm
+                    state["error"] = str(e)
         wake.wait(max(2, cfg.get("poll_seconds", 5)))
         wake.clear()
 
@@ -1553,7 +1575,8 @@ def status_json():
     return {
         "level": level, "issues": issues, "now": now, "uptime_s": round(now - START), "version": _git_rev(), "update_log": upd,
         "feed": {"source": st["source"], "age_s": None if age is None else round(age, 1), "poll_s": poll, "error": st["error"],
-                 "hosts": {h: dict(v, last_ok_s=round(now - v["last_ok"]) if v["last_ok"] else None) for h, v in feed_stats.items()}},
+                 "hosts": {h: dict(v, last_ok_s=round(now - v["last_ok"]) if v["last_ok"] else None,
+                                 retry_s=max(0, round(v["until"] - now))) for h, v in feed_stats.items()}},
         "planes": {"total": len(planes), "airborne": len(air), "with_route": len(with_rt), "route_rejected": len(rejected),
                    "flights_today": len(seen)},
         "cache": {"routes": len(cache["route"]), "aircraft": len(cache["aircraft"]), "airports": len(airports),
@@ -1591,6 +1614,7 @@ def current_config():
             "stats_window_days": stats_days(cfg.get("stats_window_days", 0)),
             "show_weather": bool(cfg.get("show_weather", True)),
             "show_rain": bool(cfg.get("show_rain", True)),
+            "cycle_pages": bool(cfg.get("cycle_pages", True)),
             "achievement_sound": bool(cfg.get("achievement_sound", True)),
             "show_highlights": bool(cfg.get("show_highlights", True)),
             "flip_minutes": max(0, float(cfg.get("flip_minutes", 30))),
@@ -2131,7 +2155,7 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError("coordinates out of range")
             radius = max(3, min(150, float(b.get("radius_nm", cfg["radius_nm"]))))
             units = b.get("units") if b.get("units") in ("imperial", "metric") else cfg.get("units", "imperial")
-            for k in ("show_paths", "show_map", "show_table", "show_airports", "show_counter", "show_lanes", "show_routes", "show_airways", "show_type", "show_stats", "show_weather", "show_highlights", "show_rain", "achievement_sound"):
+            for k in ("show_paths", "show_map", "show_table", "show_airports", "show_counter", "show_lanes", "show_routes", "show_airways", "show_type", "show_stats", "show_weather", "show_highlights", "show_rain", "achievement_sound", "cycle_pages"):
                 if k in b:
                     cfg[k] = bool(b[k])
             if "stats_window_days" in b:

@@ -818,7 +818,8 @@ function renderRadar(now) {
   const an = String(air.length); if ($("act_n").textContent !== an) $("act_n").textContent = an;
   $("status").textContent = err ? "⚠ "+err : "live · "+src+" · "+air.length+" airborne"
     + (manualUntil > Date.now() && idx >= 0 ? "  ·  browsing "+(idx+1)+"/"+air.length+" (Esc = auto)" : "")
-    + "  ·  aircraft data: adsb.lol (ODbL)";
+    + (halted ? "  ·  cycling halted (H = resume)" : "")
+    + "  ·  aircraft data: " + (src.includes("adsb.lol") || !src ? "adsb.lol (ODbL)" : src.replace(/^opendata\./, ""));
 }
 
 // ---- altitude column: height only, coloured by heading (eastbound / westbound) ----
@@ -1082,8 +1083,10 @@ function nextGroup() {
   }
   return [];
 }
+let halted = false;                             // H: stay on this screen until H is pressed again
 function rotateView() {
-  if (!cfg) return;
+  if (!cfg || halted) return;
+  if (cfg.cycle_pages === false) pageSeq = [];
   const now = Date.now();
   const hot = planes.some(p => overhead(p) || !p.ground && hasTag(p, "emerg"));     // something overhead / an emergency: live view
   if (viewTarget !== view || now < holdUntil && view !== "live") return;   // mid-fade, or the viewer picked this page with R: leave it alone
@@ -1093,7 +1096,7 @@ function rotateView() {
       if (now - corrAt > 300000) loadCorr();
     }
     const busy = hot || manualUntil > now;                                // overhead or being browsed: stay live
-    if (now - viewSince > cfg.routes_every_s*1000 && !busy) {
+    if (cfg.cycle_pages !== false && now - viewSince > cfg.routes_every_s*1000 && !busy) {
       const g = nextGroup();
       if (g.length) { pageSeq = g.slice(1); setView(g[0]); }
     }
@@ -1149,6 +1152,11 @@ document.addEventListener("keydown", e => {
     const order = ["live", "routes", "corr", "stats", "airl", "achv"].filter(v => v === "live" || pageAvail(v));
     const nv = order[(order.indexOf(viewTarget) + 1) % order.length];
     pageSeq = []; holdUntil = nv === "live" ? 0 : Date.now() + 45000; setView(nv);
+  }
+  else if (e.key === "h" || e.key === "H") {                          // halt / resume screen cycling
+    halted = !halted;
+    if (!halted) { holdUntil = 0; viewSince = Date.now(); }
+    renderCard(Date.now());
   }
   else if ((e.key === "p" || e.key === "P") && cfg && cfg.setup_pin_hint) {       // the generated setup PIN, on the device's own screen only
     let b = $("pinbox");

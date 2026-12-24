@@ -41,7 +41,7 @@ async function load(){
   const f=j.feed,p=j.planes,c=j.cache,db=j.db,s=j.system;let h="";
   const fresh=f.age_s==null?"bad":f.age_s>f.poll_s*3+5?"warn":"ok";
   h+=card("Aircraft feed",row("Active source",esc(f.source||"none"),fresh)+row("Last data",f.age_s==null?"never":f.age_s+" s ago",fresh)+row("Polling every",f.poll_s+" s")
-    +Object.entries(f.hosts).map(([k,v])=>row(esc(k),v.ok+" ok / "+v.fail+" failed"+(v.last_ok_s!=null?" · last ok "+dur(v.last_ok_s)+" ago":"")+(v.last_err?'<br><span class="dim">'+esc(v.last_err)+'</span>':""),v.fail&&!v.ok?"bad":"")).join(""));
+    +Object.entries(f.hosts).map(([k,v])=>row(esc(k),v.ok+" ok / "+v.fail+" failed"+(v.last_ok_s!=null?" · last ok "+dur(v.last_ok_s)+" ago":"")+(v.last_err?'<br><span class="dim">'+esc(v.last_err)+(v.retry_s?" · paused, retry in "+dur(v.retry_s):"")+'</span>':""),v.fail&&!v.ok?"bad":"")).join(""));
   h+=card("Right now",row("Aircraft in range",p.total+" ("+p.airborne+" airborne)")+row("Routes known",p.with_route+" of "+p.airborne+(p.route_rejected?" · "+p.route_rejected+" not found":""))
     +row("Flights today",p.flights_today)+row("Lookups in progress",c.pending_lookups));
   const disp=Object.entries(j.displays||{}).sort((a,b)=>a[1]-b[1]);
