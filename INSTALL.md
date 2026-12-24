@@ -49,7 +49,7 @@ Settings can also be changed from another device's browser at `http://<board-ip>
 ## Updates
 
 ### How it works
-A systemd timer (`flightdisplay-update.timer`) runs `pi/update.sh` every night around 3:30am. The script:
+`pi/update.sh` runs on every boot and every night around 3:30am (systemd timer `flightdisplay-update.timer`). A device installed before the boot check was added needs `bash pi/setup.sh` run once more to get it. The script:
 1. Fetches the repo. If offline, it quietly retries the next night.
 2. Fast-forwards to the newest commit, restarts the backend, and reloads the on-screen page.
 3. **Rolls back automatically** if the new version doesn't start within 40 seconds.

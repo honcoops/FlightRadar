@@ -93,13 +93,16 @@ if [ -d "$DIR/.git" ]; then
   sudo tee /etc/systemd/system/flightdisplay-update.service >/dev/null <<EOF
 [Unit]
 Description=Flight display self-update
-After=network-online.target
+After=network-online.target flightdisplay.service
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 User=$USER_NAME
 ExecStart=$DIR/pi/update.sh
+
+[Install]
+WantedBy=multi-user.target
 EOF
   sudo tee /etc/systemd/system/flightdisplay-update.timer >/dev/null <<EOF
 [Unit]
@@ -115,7 +118,8 @@ WantedBy=timers.target
 EOF
   sudo systemctl daemon-reload
   sudo systemctl enable --now flightdisplay-update.timer
-  echo "Auto-update enabled (daily ~3:30am). Run now with: sudo systemctl start flightdisplay-update.service"
+  sudo systemctl enable flightdisplay-update.service      # also check once on every boot
+  echo "Auto-update enabled (on every boot and daily ~3:30am). Run now with: sudo systemctl start flightdisplay-update.service"
 else
   echo "Not a git clone, so auto-update is NOT enabled. See README (Updates)."
 fi
